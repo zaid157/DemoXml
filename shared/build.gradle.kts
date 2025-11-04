@@ -50,6 +50,7 @@ kotlin {
             baseName = xcfName
         }
     }
+    val ktorVersion = "3.3.1"
 
     // Source set declarations.
     // Declaring a target automatically creates a source set with the same name. By default, the
@@ -61,6 +62,7 @@ kotlin {
             dependencies {
                 implementation(libs.kotlin.stdlib)
                 // Add KMP dependencies here
+
             }
         }
 

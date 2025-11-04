@@ -16,4 +16,16 @@ object RetrofitClient {
     val apiService: ApiService by lazy {
         retrofit.create(ApiService::class.java)
     }
+
+    val commentService: CommentService by lazy {
+        retrofit.create(CommentService::class.java)
+    }
+
+    val albumService: AlbumService by lazy {
+        retrofit.create(AlbumService::class.java)
+    }
+
+    val todoService: TodoService by lazy {
+        retrofit.create(TodoService::class.java)
+    }
 }
