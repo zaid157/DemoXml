@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "DemoXml"
 include(":app")
- 
+include(":shared")
