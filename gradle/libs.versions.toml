@@ -1,6 +1,6 @@
 [versions]
 agp = "8.13.0"
-kotlin = "2.0.21"
+kotlin = "2.2.0"
 coreKtx = "1.17.0"
 junit = "4.13.2"
 junitVersion = "1.3.0"
@@ -9,8 +9,8 @@ appcompat = "1.7.1"
 material = "1.13.0"
 activity = "1.11.0"
 constraintlayout = "2.2.1"
-kotlinStdlib = "2.0.21"
-kotlinTest = "2.0.21"
+kotlinStdlib = "2.2.0"
+kotlinTest = "2.2.0"
 runner = "1.7.0"
 core = "1.7.0"
 
