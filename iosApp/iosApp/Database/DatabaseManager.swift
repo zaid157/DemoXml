@@ -107,4 +107,48 @@ class DatabaseManager {
     func deleteAllPhotos() {
         delete(filename: "photos.json")
     }
+
+    // MARK: - Comments Methods
+
+    func saveComments(_ comments: [Comment]) {
+        // Limit to 200 comments for performance
+        let limitedComments = Array(comments.prefix(200))
+        save(limitedComments, to: "comments.json")
+    }
+
+    func getAllComments() -> [Comment] {
+        return load(from: "comments.json")
+    }
+
+    func deleteAllComments() {
+        delete(filename: "comments.json")
+    }
+
+    // MARK: - Albums Methods
+
+    func saveAlbums(_ albums: [Album]) {
+        save(albums, to: "albums.json")
+    }
+
+    func getAllAlbums() -> [Album] {
+        return load(from: "albums.json")
+    }
+
+    func deleteAllAlbums() {
+        delete(filename: "albums.json")
+    }
+
+    // MARK: - Todos Methods
+
+    func saveTodos(_ todos: [Todo]) {
+        save(todos, to: "todos.json")
+    }
+
+    func getAllTodos() -> [Todo] {
+        return load(from: "todos.json")
+    }
+
+    func deleteAllTodos() {
+        delete(filename: "todos.json")
+    }
 }

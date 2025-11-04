@@ -30,6 +30,27 @@ struct ContentView: View {
             .tabItem {
                 Label("Photos", systemImage: "photo.fill")
             }
+
+            NavigationView {
+                CommentsView()
+            }
+            .tabItem {
+                Label("Comments", systemImage: "bubble.left.and.bubble.right.fill")
+            }
+
+            NavigationView {
+                AlbumsView()
+            }
+            .tabItem {
+                Label("Albums", systemImage: "rectangle.stack.fill")
+            }
+
+            NavigationView {
+                TodosView()
+            }
+            .tabItem {
+                Label("Todos", systemImage: "checklist")
+            }
         }
     }
 }
