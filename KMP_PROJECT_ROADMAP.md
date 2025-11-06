@@ -249,56 +249,185 @@ Focus: Extract common network layer
 └── Maintain platform-specific HTTP engines
 ```
 
-### Phase 3: Database Sharing (phase-3-shared-database)
+### Phase 3: Database Sharing (phase-3-shared-database / ph-2 branch)
 
-**Branch**: phase-3-shared-database  
-**Focus**: Share database layer across Android and iOS
+**Branch**: ph-2 (current), phase-3-shared-database (planned)
+**Focus**: Migrate from SQLiteOpenHelper to SQLDelight while sharing the same database file
+
+#### Current Status: Hybrid Database Architecture
+
+We are transitioning from legacy Android SQLiteOpenHelper to shared SQLDelight:
+
+```mermaid
+graph TB
+    subgraph "Single Database File: app_data.db (version 2)"
+        DB[(app_data.db<br/>posts, users, photos,<br/>comments, albums, todos)]
+    end
+
+    subgraph "Legacy System (Android Only)"
+        A[DatabaseHelper<br/>SQLiteOpenHelper]
+    end
+
+    subgraph "New System (KMP Shared)"
+        B[SQLDelight Driver]
+        C[Type-safe Queries]
+    end
+
+    A -->|reads/writes| DB
+    B -->|reads/writes| DB
+    C -->|uses| B
+
+    style DB fill:#e1f5fe
+    style A fill:#fff3e0
+    style B fill:#c8e6c9
+```
+
+#### Database Sharing Configuration
+
+✅ **CONFIRMED: Both systems share `app_data.db`**
+
+| Component | Database Name | Version | Tables |
+|-----------|---------------|---------|--------|
+| **DatabaseHelper** (legacy) | `app_data.db` | 2 | All 6 tables |
+| **SQLDelight** (new) | `app_data.db` | 2 | Albums only (Phase 1) |
+
+**File Locations:**
+- Android DatabaseHelper: `app/src/main/java/dev/zaidaziz/demoxml/database/DatabaseHelper.kt`
+- SQLDelight Schema: `shared/src/commonMain/sqldelight/dev/zaidaziz/demoxml/AppDatabase.sq`
+- Android Driver: `shared/src/androidMain/kotlin/dev/zaidaziz/shared/data/db/DatabaseDriverFactory.android.kt`
+
+#### Migration Strategy
+
+```mermaid
+graph LR
+    A[Phase 3.1<br/>Add all tables<br/>to SQLDelight] --> B[Phase 3.2<br/>Parallel Usage<br/>Both systems work]
+    B --> C[Phase 3.3<br/>Gradual Migration<br/>Replace queries]
+    C --> D[Phase 3.4<br/>Remove DatabaseHelper<br/>SQLDelight only]
+
+    style A fill:#fff3e0
+    style B fill:#fff9c4
+    style C fill:#e1f5fe
+    style D fill:#c8e6c9
+```
+
+#### Implementation Steps
+
+**Step 1: Complete SQLDelight Schema** ✅ Current Phase
+```kotlin
+// AppDatabase.sq - Add all 6 tables matching DatabaseHelper structure
+CREATE TABLE posts (...);
+CREATE TABLE users (...);
+CREATE TABLE photos (...);
+CREATE TABLE comments (...);
+CREATE TABLE albums (...);
+CREATE TABLE todos (...);
+```
+
+**Step 2: Ensure Version Compatibility**
+```kotlin
+// Both systems use version 2
+// DatabaseHelper.kt
+companion object {
+    private const val DATABASE_VERSION = 2
+}
+
+// DatabaseDriverFactory.android.kt
+override val version: Long = 2  // Must match!
+```
+
+**Step 3: Parallel Usage**
+- Old code continues using DatabaseHelper
+- New code uses SQLDelight queries
+- Both read/write to same `app_data.db` file
+- No data duplication or sync needed
+
+**Step 4: Gradual Migration**
+- Migrate one feature at a time
+- Replace ContentValues with SQLDelight queries
+- Test thoroughly before removing old code
+
+#### Project Structure
 
 ```
 shared/src/
 ├── commonMain/
 │   ├── kotlin/dev/zaidaziz/shared/data/
-│   │   ├── database/ (expect/actual database drivers)
-│   │   └── repository/ (shared repositories)
-│   └── sqldelight/ (schema definitions)
-│       └── Album.sq, Photo.sq
+│   │   ├── db/
+│   │   │   ├── Database.kt (wrapper)
+│   │   │   └── DatabaseDriverFactory.kt (expect)
+│   │   └── repository/
+│   │       └── (shared repositories)
+│   └── sqldelight/dev/zaidaziz/demoxml/
+│       └── AppDatabase.sq (ALL 6 tables)
 ├── androidMain/
-│   └── kotlin/.../database/AppDatabase.android.kt
+│   └── kotlin/.../db/
+│       └── DatabaseDriverFactory.android.kt
 └── iosMain/
-    └── kotlin/.../database/AppDatabase.ios.kt
+    └── kotlin/.../db/
+        └── DatabaseDriverFactory.ios.kt
+
+app/src/main/java/dev/zaidaziz/demoxml/
+└── database/
+    └── DatabaseHelper.kt (legacy, to be deprecated)
 ```
 
-#### SQLDelight Integration
-
-```mermaid
-graph LR
-    A["SQLDelight Schema<br/>(.sq files)"] -->|Code Gen| B["Type-safe<br/>Kotlin API"]
-    C["Android<br/>SQLite Driver"] -->|reads/writes| D["app_data.db"]
-    E["iOS<br/>SQLite Driver"] -->|reads/writes| D
-    B -->|uses| C
-    B -->|uses| E
-```
-
-#### Database File Sharing
-
-✅ **YES - SQLite and SQLDelight share the same .db file**
-
-Both Android and iOS use the same `app_data.db` file:
+#### Database Driver Implementation
 
 ```kotlin
-// Shared database driver factory
-expect fun createDatabaseDriver(): SqlDriver
+// Android (reads existing app_data.db created by DatabaseHelper)
+actual class DatabaseDriverFactory(private val context: Context) {
+    actual fun createDriver(): SqlDriver {
+        return AndroidSqliteDriver(
+            schema = AppDatabase.Schema,
+            context = context,
+            name = "app_data.db"  // Same file as DatabaseHelper!
+        )
+    }
+}
 
-// Android: uses AndroidSqliteDriver
-actual fun createDatabaseDriver(): SqlDriver =
-    AndroidSqliteDriver(Database.Schema, context, "app_data.db")
-
-// iOS: uses NativeSqliteDriver
-actual fun createDatabaseDriver(): SqlDriver =
-    NativeSqliteDriver(Database.Schema, "app_data.db")
+// iOS (creates new app_data.db with same schema)
+actual class DatabaseDriverFactory {
+    actual fun createDriver(): SqlDriver {
+        return NativeSqliteDriver(
+            schema = AppDatabase.Schema,
+            name = "app_data.db"
+        )
+    }
+}
 ```
 
-**For detailed database strategy, see [DATABASE_STRATEGY.md](./DATABASE_STRATEGY.md)**
+#### Benefits of Shared Database
+
+| Benefit | Description |
+|---------|-------------|
+| **No Data Migration** | SQLDelight reads existing DatabaseHelper data |
+| **Gradual Migration** | Migrate features incrementally without breaking changes |
+| **Type Safety** | SQLDelight generates type-safe Kotlin APIs |
+| **Cross-Platform** | Same database logic on Android and iOS |
+| **Modern API** | Coroutines-based API vs callback-based ContentValues |
+| **Less Boilerplate** | No manual SQL string building or cursor parsing |
+
+#### Tables Schema Overview
+
+All 6 tables are defined identically in both systems:
+
+| Table | Columns | Purpose |
+|-------|---------|---------|
+| **posts** | id, user_id, title, body | User posts/articles |
+| **users** | id, name, username, email, phone, website | User profiles |
+| **photos** | id, album_id, title, url, thumbnail_url | Photo gallery |
+| **comments** | id, post_id, name, email, body | Comments on posts |
+| **albums** | id, user_id, title | Photo albums |
+| **todos** | id, user_id, title, completed | Todo items |
+
+#### Next Steps
+
+1. ✅ Define all 6 tables in `AppDatabase.sq`
+2. ✅ Configure SQLDelight to use `app_data.db` version 2
+3. 🔄 Test both systems accessing same database (current)
+4. ⏳ Migrate Album feature to use SQLDelight queries
+5. ⏳ Gradually migrate remaining features
+6. ⏳ Remove DatabaseHelper once all code uses SQLDelight
 
 ### Phase 4: Full Domain Sharing
 ```
