@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import sharedKit
 
 struct AlbumsView: View {
     @State private var albums: [Album] = []
