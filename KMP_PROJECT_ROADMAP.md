@@ -132,38 +132,6 @@ graph TB
     end
 ```
 
-### New Shared Module Structure
-
-```
-shared/src/
-├── commonMain/
-│   └── kotlin/dev/zaidaziz/shared/
-│       ├── data/
-│       │   ├── network/
-│       │   │   ├── HttpClient.kt (expect/actual)
-│       │   │   ├── ApiClient.kt (common interface)
-│       │   │   └── utils.kt
-│       │   ├── model/
-│       │   │   ├── ApiResponse.kt
-│       │   │   └── [Domain Models]
-│       │   └── repository/
-│       │       └── [Shared Repositories]
-│       ├── domain/
-│       │   ├── usecase/
-│       │   └── entity/
-│       └── utils/
-│           └── Extensions.kt
-├── androidMain/
-│   └── kotlin/dev/zaidaziz/shared/
-│       └── data/network/
-│           ├── HttpClient.android.kt (actual implementation)
-│           └── OkHttpClientFactory.kt
-└── iosMain/
-    └── kotlin/dev/zaidaziz/shared/
-        └── data/network/
-            └── HttpClient.ios.kt (actual implementation)
-```
-
 ### Code Sharing Strategy
 
 ```mermaid
