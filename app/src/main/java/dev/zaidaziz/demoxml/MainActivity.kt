@@ -1,6 +1,7 @@
 package dev.zaidaziz.demoxml
 
 import android.os.Bundle
+import android.util.Log.e
 import android.view.View
 import android.widget.Button
 import android.widget.ProgressBar
@@ -17,6 +18,7 @@ import dev.zaidaziz.demoxml.adapter.*
 import dev.zaidaziz.demoxml.api.RetrofitClient
 import dev.zaidaziz.demoxml.database.*
 import dev.zaidaziz.demoxml.model.*
+import dev.zaidaziz.shared.data.model.Album
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -277,24 +279,18 @@ class MainActivity : AppCompatActivity() {
                 tvStatus.text = "Fetching albums from API..."
 
                 val response = withContext(Dispatchers.IO) {
-                    RetrofitClient.albumService.getAllAlbums()
+                    RetrofitClient.albumServiceKtor.getAllAlbums()
                 }
-
-                if (response.isSuccessful && response.body() != null) {
-                    val albums = response.body()!!
 
                     // Save to database
                     withContext(Dispatchers.IO) {
-                        albumDao.insertAlbums(albums)
+                        albumDao.insertAlbums(response)
                     }
 
                     // Display in RecyclerView
-                    displayAlbums(albums)
-                    tvStatus.text = "Fetched ${albums.size} albums successfully!"
-                } else {
-                    tvStatus.text = "Failed to fetch albums"
-                    Toast.makeText(this@MainActivity, "Error: ${response.code()}", Toast.LENGTH_SHORT).show()
-                }
+                    displayAlbums(response)
+                    tvStatus.text = "Fetched ${response.size} albums successfully!"
+
             } catch (e: Exception) {
                 tvStatus.text = "Error: ${e.message}"
                 Toast.makeText(this@MainActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()

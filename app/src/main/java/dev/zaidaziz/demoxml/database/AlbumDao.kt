@@ -2,7 +2,7 @@ package dev.zaidaziz.demoxml.database
 
 import android.content.ContentValues
 import android.content.Context
-import dev.zaidaziz.demoxml.model.Album
+import dev.zaidaziz.shared.data.model.Album
 
 class AlbumDao(context: Context) {
     private val dbHelper = DatabaseHelper(context)

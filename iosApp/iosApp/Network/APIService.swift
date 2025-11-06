@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import sharedKit
 
 enum APIError: Error {
     case invalidURL

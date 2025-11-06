@@ -6,7 +6,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import dev.zaidaziz.demoxml.R
-import dev.zaidaziz.demoxml.model.Album
+import dev.zaidaziz.shared.data.model.Album
 
 class AlbumAdapter(private var albums: List<Album>) : RecyclerView.Adapter<AlbumAdapter.AlbumViewHolder>() {
 
