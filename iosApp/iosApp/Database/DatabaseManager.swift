@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import sharedKit
 
 class DatabaseManager {
     static let shared = DatabaseManager()
@@ -127,11 +128,55 @@ class DatabaseManager {
     // MARK: - Albums Methods
 
     func saveAlbums(_ albums: [Album]) {
-        save(albums, to: "albums.json")
+        // Custom implementation for Kotlin Album objects
+        let albumData = albums.map { album in
+            return [
+                "id": album.id,
+                "userId": album.userId,
+                "title": album.title
+            ] as [String : Any]
+        }
+
+        let fileURL = documentsDirectory.appendingPathComponent("albums.json")
+        do {
+            let data = try JSONSerialization.data(withJSONObject: albumData, options: [.prettyPrinted])
+            try data.write(to: fileURL)
+            print("Successfully saved \(albums.count) albums to albums.json")
+        } catch {
+            print("Error saving albums: \(error)")
+        }
     }
 
     func getAllAlbums() -> [Album] {
-        return load(from: "albums.json")
+        // Custom implementation for Kotlin Album objects
+        let fileURL = documentsDirectory.appendingPathComponent("albums.json")
+
+        guard fileManager.fileExists(atPath: fileURL.path) else {
+            print("File albums.json does not exist")
+            return []
+        }
+
+        do {
+            let data = try Data(contentsOf: fileURL)
+            guard let albumData = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+                return []
+            }
+
+            let albums = albumData.compactMap { dict -> Album? in
+                guard let id = dict["id"] as? Int32,
+                      let userId = dict["userId"] as? Int32,
+                      let title = dict["title"] as? String else {
+                    return nil
+                }
+                return Album(id: id, userId: userId, title: title)
+            }
+
+            print("Successfully loaded \(albums.count) albums from albums.json")
+            return albums
+        } catch {
+            print("Error loading albums: \(error)")
+            return []
+        }
     }
 
     func deleteAllAlbums() {
