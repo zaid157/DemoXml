@@ -1,0 +1,3 @@
+-- Migration from version 1 to 2
+-- No changes to albums table in this version
+-- This migration exists to match the existing database version

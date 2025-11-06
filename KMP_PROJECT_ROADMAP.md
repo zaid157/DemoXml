@@ -249,14 +249,56 @@ Focus: Extract common network layer
 └── Maintain platform-specific HTTP engines
 ```
 
-### Phase 3: Database Sharing
+### Phase 3: Database Sharing (phase-3-shared-database)
+
+**Branch**: phase-3-shared-database  
+**Focus**: Share database layer across Android and iOS
+
 ```
-Branch: phase-3-shared-database
-Focus: Share database layer
-├── Implement SQLDelight
-├── Share repository implementations
-└── Unified data persistence
+shared/src/
+├── commonMain/
+│   ├── kotlin/dev/zaidaziz/shared/data/
+│   │   ├── database/ (expect/actual database drivers)
+│   │   └── repository/ (shared repositories)
+│   └── sqldelight/ (schema definitions)
+│       └── Album.sq, Photo.sq
+├── androidMain/
+│   └── kotlin/.../database/AppDatabase.android.kt
+└── iosMain/
+    └── kotlin/.../database/AppDatabase.ios.kt
 ```
+
+#### SQLDelight Integration
+
+```mermaid
+graph LR
+    A["SQLDelight Schema<br/>(.sq files)"] -->|Code Gen| B["Type-safe<br/>Kotlin API"]
+    C["Android<br/>SQLite Driver"] -->|reads/writes| D["app_data.db"]
+    E["iOS<br/>SQLite Driver"] -->|reads/writes| D
+    B -->|uses| C
+    B -->|uses| E
+```
+
+#### Database File Sharing
+
+✅ **YES - SQLite and SQLDelight share the same .db file**
+
+Both Android and iOS use the same `app_data.db` file:
+
+```kotlin
+// Shared database driver factory
+expect fun createDatabaseDriver(): SqlDriver
+
+// Android: uses AndroidSqliteDriver
+actual fun createDatabaseDriver(): SqlDriver =
+    AndroidSqliteDriver(Database.Schema, context, "app_data.db")
+
+// iOS: uses NativeSqliteDriver
+actual fun createDatabaseDriver(): SqlDriver =
+    NativeSqliteDriver(Database.Schema, "app_data.db")
+```
+
+**For detailed database strategy, see [DATABASE_STRATEGY.md](./DATABASE_STRATEGY.md)**
 
 ### Phase 4: Full Domain Sharing
 ```

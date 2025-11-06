@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.android.lint)
     kotlin("plugin.serialization") version "2.2.0"
+    alias(libs.plugins.sqldelight)
 }
 
 kotlin {
@@ -59,6 +60,9 @@ kotlin {
     // common to share sources between related targets.
     // See: https://kotlinlang.org/docs/multiplatform-hierarchy.html
     sourceSets {
+        all {
+            languageSettings.optIn("kotlin.time.ExperimentalTime")
+        }
         commonMain {
             dependencies {
                 implementation(libs.kotlin.stdlib)
@@ -67,6 +71,10 @@ kotlin {
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.serialization.kotlinx.json)
+                implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.runtime)
+                implementation(libs.kotlinx.datetime)
+                implementation(libs.koin.core)
             }
         }
 
@@ -82,6 +90,7 @@ kotlin {
                 // commonMain by default and will correctly pull the Android artifacts of any KMP
                 // dependencies declared in commonMain.
                 implementation(libs.ktor.client.okhttp)
+                implementation(libs.android.driver)
             }
         }
 
@@ -101,8 +110,16 @@ kotlin {
                 // on common by default and will correctly pull the iOS artifacts of any
                 // KMP dependencies declared in commonMain.
                 implementation(libs.ktor.client.darwin)
+                implementation(libs.native.driver)
             }
         }
     }
 
+}
+sqldelight {
+    databases {
+        create("AppDatabase") {
+            packageName.set("dev.zaidaziz.demoxml")
+        }
+    }
 }

@@ -1,0 +1,20 @@
+CREATE TABLE albums (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER,
+    title TEXT NOT NULL
+);
+
+insertAlbums:
+INSERT INTO albums (id, user_id, title) VALUES (?, ?, ?);
+
+upsertAlbum:
+INSERT OR REPLACE INTO albums (id, user_id, title) VALUES (?, ?, ?);
+
+getAllAlbums:
+SELECT * FROM albums ORDER BY id ASC;
+
+getAlbumCount:
+SELECT COUNT(*) FROM albums;
+
+deleteAllAlbums:
+DELETE FROM albums;

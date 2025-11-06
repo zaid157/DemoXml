@@ -14,8 +14,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.switchmaterial.SwitchMaterial
 import dev.zaidaziz.demoxml.adapter.*
 import dev.zaidaziz.demoxml.api.RetrofitClient
+import dev.zaidaziz.demoxml.data.DatabaseProvider
 import dev.zaidaziz.demoxml.database.*
 import dev.zaidaziz.demoxml.model.*
 import dev.zaidaziz.shared.data.model.Album
@@ -32,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnFetchAlbums: Button
     private lateinit var btnFetchTodos: Button
     private lateinit var btnLoadFromDB: Button
+    private lateinit var switchOfflineMode: SwitchMaterial
     private lateinit var recyclerView: RecyclerView
     private lateinit var progressBar: ProgressBar
     private lateinit var tvStatus: TextView
@@ -40,8 +43,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var userDao: UserDao
     private lateinit var photoDao: PhotoDao
     private lateinit var commentDao: CommentDao
-    private lateinit var albumDao: AlbumDao
     private lateinit var todoDao: TodoDao
+
+    // Using shared AlbumRepository via DatabaseProvider (KMP best practice)
+    private val albumRepository by lazy { DatabaseProvider.albumRepository }
 
     private var postAdapter: PostAdapter? = null
     private var userAdapter: UserAdapter? = null
@@ -55,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var currentDataType: DataType = DataType.POSTS
+    private var isOfflineMode: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,6 +86,7 @@ class MainActivity : AppCompatActivity() {
         btnFetchAlbums = findViewById(R.id.btnFetchAlbums)
         btnFetchTodos = findViewById(R.id.btnFetchTodos)
         btnLoadFromDB = findViewById(R.id.btnLoadFromDB)
+        switchOfflineMode = findViewById(R.id.switchOfflineMode)
         recyclerView = findViewById(R.id.recyclerView)
         progressBar = findViewById(R.id.progressBar)
         tvStatus = findViewById(R.id.tvStatus)
@@ -90,8 +97,8 @@ class MainActivity : AppCompatActivity() {
         userDao = UserDao(this)
         photoDao = PhotoDao(this)
         commentDao = CommentDao(this)
-        albumDao = AlbumDao(this)
         todoDao = TodoDao(this)
+        // albumRepository is initialized via lazy delegate from DatabaseProvider
     }
 
     private fun setupRecyclerView() {
@@ -133,6 +140,22 @@ class MainActivity : AppCompatActivity() {
 
         btnLoadFromDB.setOnClickListener {
             loadFromDatabase()
+        }
+
+        btnLoadFromDB.setOnLongClickListener {
+            showClearCacheDialog()
+            true
+        }
+
+        switchOfflineMode.setOnCheckedChangeListener { _, isChecked ->
+            isOfflineMode = isChecked
+            val mode = if (isChecked) "OFFLINE (Cache Only)" else "ONLINE (Fetch from API)"
+            tvStatus.text = "Mode changed to: $mode"
+            Toast.makeText(
+                this,
+                if (isChecked) "💾 Offline Mode: Will load from cache" else "📡 Online Mode: Will fetch from API",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -273,26 +296,73 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fetchAlbums() {
+        // Check if offline mode is enabled
+        if (isOfflineMode) {
+            // Load from database instead
+            loadAlbumsFromDatabase()
+            return
+        }
+
+        // Online mode - fetch from API
         lifecycleScope.launch {
             try {
                 showLoading(true)
-                tvStatus.text = "Fetching albums from API..."
+                tvStatus.text = "📡 Fetching albums from API..."
 
+                // Get current count in database
+                val countBefore = withContext(Dispatchers.IO) {
+                    albumRepository.getAlbumCount()
+                }
+
+                // Fetch from API
                 val response = withContext(Dispatchers.IO) {
                     RetrofitClient.albumServiceKtor.getAllAlbums()
                 }
 
-                    // Save to database
-                    withContext(Dispatchers.IO) {
-                        albumDao.insertAlbums(response)
-                    }
+                // Add to database (append mode - won't delete existing data)
+                withContext(Dispatchers.IO) {
+                    albumRepository.addAlbums(response)
+                }
 
-                    // Display in RecyclerView
-                    displayAlbums(response)
-                    tvStatus.text = "Fetched ${response.size} albums successfully!"
+                val countAfter = withContext(Dispatchers.IO) {
+                    albumRepository.getAlbumCount()
+                }
+
+                // Display in RecyclerView
+                displayAlbums(response)
+
+                val newItems = (countAfter - countBefore).toInt()
+                tvStatus.text = "✓ Fetched ${response.size} albums from API (Added $newItems new, Total in DB: $countAfter)"
+                Toast.makeText(this@MainActivity, "Data saved to cache", Toast.LENGTH_SHORT).show()
 
             } catch (e: Exception) {
-                tvStatus.text = "Error: ${e.message}"
+                tvStatus.text = "✗ Error fetching from API: ${e.message}"
+                Toast.makeText(this@MainActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+            } finally {
+                showLoading(false)
+            }
+        }
+    }
+
+    private fun loadAlbumsFromDatabase() {
+        lifecycleScope.launch {
+            try {
+                showLoading(true)
+                tvStatus.text = "💾 Loading albums from cache (offline mode)..."
+
+                val albums = withContext(Dispatchers.IO) {
+                    albumRepository.getAllAlbums()
+                }
+
+                if (albums.isNotEmpty()) {
+                    displayAlbums(albums)
+                    tvStatus.text = "💾 Loaded ${albums.size} albums from cache (offline mode)"
+                } else {
+                    tvStatus.text = "⚠️ No albums in cache. Turn off offline mode to fetch from API."
+                    Toast.makeText(this@MainActivity, "Cache is empty", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                tvStatus.text = "✗ Error loading from cache: ${e.message}"
                 Toast.makeText(this@MainActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
             } finally {
                 showLoading(false)
@@ -338,7 +408,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 showLoading(true)
-                tvStatus.text = "Loading from database..."
+                tvStatus.text = "💾 Loading from cache (offline mode)..."
 
                 when (currentDataType) {
                     DataType.POSTS -> {
@@ -387,13 +457,14 @@ class MainActivity : AppCompatActivity() {
                     }
                     DataType.ALBUMS -> {
                         val albums = withContext(Dispatchers.IO) {
-                            albumDao.getAllAlbums()
+                            albumRepository.getAllAlbums()
                         }
                         if (albums.isNotEmpty()) {
                             displayAlbums(albums)
-                            tvStatus.text = "Loaded ${albums.size} albums from database"
+                            tvStatus.text = "💾 Loaded ${albums.size} albums from cache (offline mode)"
                         } else {
-                            tvStatus.text = "No albums in database. Fetch from API first."
+                            tvStatus.text = "⚠️ No albums in cache. Fetch from API first."
+                            Toast.makeText(this@MainActivity, "Cache is empty", Toast.LENGTH_SHORT).show()
                         }
                     }
                     DataType.TODOS -> {
@@ -475,5 +546,52 @@ class MainActivity : AppCompatActivity() {
         btnFetchAlbums.isEnabled = !show
         btnFetchTodos.isEnabled = !show
         btnLoadFromDB.isEnabled = !show
+    }
+
+    private fun showClearCacheDialog() {
+        when (currentDataType) {
+            DataType.ALBUMS -> {
+                androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Clear Albums Cache?")
+                    .setMessage("This will delete all cached albums from the database. You can fetch them again from the API.")
+                    .setPositiveButton("Clear") { _, _ ->
+                        clearAlbumsCache()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+            else -> {
+                Toast.makeText(this, "Clear cache only available for Albums (current data type)", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun clearAlbumsCache() {
+        lifecycleScope.launch {
+            try {
+                showLoading(true)
+                tvStatus.text = "🗑️ Clearing albums cache..."
+
+                val countBefore = withContext(Dispatchers.IO) {
+                    albumRepository.getAlbumCount()
+                }
+
+                withContext(Dispatchers.IO) {
+                    albumRepository.clearAllAlbums()
+                }
+
+                // Clear the displayed list
+                albumAdapter?.updateData(emptyList())
+
+                tvStatus.text = "✓ Cache cleared! Deleted $countBefore albums"
+                Toast.makeText(this@MainActivity, "Albums cache cleared", Toast.LENGTH_SHORT).show()
+
+            } catch (e: Exception) {
+                tvStatus.text = "✗ Error clearing cache: ${e.message}"
+                Toast.makeText(this@MainActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+            } finally {
+                showLoading(false)
+            }
+        }
     }
 }

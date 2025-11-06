@@ -1,0 +1,8 @@
+-- Migration from version 0 to 1
+-- This creates the initial albums table
+
+CREATE TABLE albums (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER,
+    title TEXT NOT NULL
+);
