@@ -21,8 +21,8 @@ object RetrofitClient {
         retrofit.create(CommentService::class.java)
     }
 
-    val albumService: AlbumService by lazy {
-        retrofit.create(AlbumService::class.java)
+    val albumService: dev.zaidaziz.demoxml.api.AlbumService by lazy {
+        dev.zaidaziz.demoxml.api.KtorfitProvider.albumService
     }
 
     val todoService: TodoService by lazy {

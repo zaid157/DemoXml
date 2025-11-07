@@ -2,6 +2,9 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.android.lint)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.ktorfit)
 }
 
 kotlin {
@@ -50,7 +53,6 @@ kotlin {
             baseName = xcfName
         }
     }
-    val ktorVersion = "3.3.1"
 
     // Source set declarations.
     // Declaring a target automatically creates a source set with the same name. By default, the
@@ -62,7 +64,11 @@ kotlin {
             dependencies {
                 implementation(libs.kotlin.stdlib)
                 // Add KMP dependencies here
-
+                implementation(libs.ktor.client.core)
+                implementation(libs.ktor.client.content.negotiation)
+                implementation(libs.ktor.serialization.kotlinx.json)
+                implementation(libs.ktorfit.lib)
+                implementation(libs.kotlinx.serialization.json)
             }
         }
 
@@ -77,6 +83,8 @@ kotlin {
                 // Add Android-specific dependencies here. Note that this source set depends on
                 // commonMain by default and will correctly pull the Android artifacts of any KMP
                 // dependencies declared in commonMain.
+                implementation(libs.ktor.client.okhttp)
+                implementation(libs.okhttp)
             }
         }
 
@@ -99,4 +107,16 @@ kotlin {
         }
     }
 
+}
+
+dependencies {
+    add("kspCommonMainMetadata", libs.ktorfit.ksp)
+    add("kspAndroid", libs.ktorfit.ksp)
+    add("kspIosX64", libs.ktorfit.ksp)
+    add("kspIosArm64", libs.ktorfit.ksp)
+    add("kspIosSimulatorArm64", libs.ktorfit.ksp)
+}
+
+afterEvaluate {
+    tasks.findByName("prepareAndroidMainArtProfile")?.dependsOn("kspAndroidMain")
 }

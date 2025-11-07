@@ -276,25 +276,18 @@ class MainActivity : AppCompatActivity() {
                 showLoading(true)
                 tvStatus.text = "Fetching albums from API..."
 
-                val response = withContext(Dispatchers.IO) {
+                val albums = withContext(Dispatchers.IO) {
                     RetrofitClient.albumService.getAllAlbums()
                 }
 
-                if (response.isSuccessful && response.body() != null) {
-                    val albums = response.body()!!
-
-                    // Save to database
-                    withContext(Dispatchers.IO) {
-                        albumDao.insertAlbums(albums)
-                    }
-
-                    // Display in RecyclerView
-                    displayAlbums(albums)
-                    tvStatus.text = "Fetched ${albums.size} albums successfully!"
-                } else {
-                    tvStatus.text = "Failed to fetch albums"
-                    Toast.makeText(this@MainActivity, "Error: ${response.code()}", Toast.LENGTH_SHORT).show()
+                // Save to database
+                withContext(Dispatchers.IO) {
+                    albumDao.insertAlbums(albums)
                 }
+
+                // Display in RecyclerView
+                displayAlbums(albums)
+                tvStatus.text = "Fetched ${albums.size} albums successfully!"
             } catch (e: Exception) {
                 tvStatus.text = "Error: ${e.message}"
                 Toast.makeText(this@MainActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
