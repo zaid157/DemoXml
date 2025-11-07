@@ -16,14 +16,18 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import dev.zaidaziz.demoxml.adapter.*
-import dev.zaidaziz.demoxml.api.RetrofitClient
-import dev.zaidaziz.demoxml.data.DatabaseProvider
+import dev.zaidaziz.demoxml.api.ApiService
+import dev.zaidaziz.demoxml.api.CommentService
+import dev.zaidaziz.demoxml.api.TodoService
 import dev.zaidaziz.demoxml.database.*
 import dev.zaidaziz.demoxml.model.*
 import dev.zaidaziz.shared.data.model.Album
+import dev.zaidaziz.shared.data.network.AlbumService
+import dev.zaidaziz.shared.data.repository.AlbumRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.android.ext.android.inject
 
 class MainActivity : AppCompatActivity() {
 
@@ -39,14 +43,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var tvStatus: TextView
 
-    private lateinit var postDao: PostDao
-    private lateinit var userDao: UserDao
-    private lateinit var photoDao: PhotoDao
-    private lateinit var commentDao: CommentDao
-    private lateinit var todoDao: TodoDao
+    // Inject dependencies using Koin
+    private val postDao: PostDao by inject()
+    private val userDao: UserDao by inject()
+    private val photoDao: PhotoDao by inject()
+    private val commentDao: CommentDao by inject()
+    private val todoDao: TodoDao by inject()
+    private val albumRepository: AlbumRepository by inject()
 
-    // Using shared AlbumRepository via DatabaseProvider (KMP best practice)
-    private val albumRepository by lazy { DatabaseProvider.albumRepository }
+    // Inject API services
+    private val apiService: ApiService by inject()
+    private val commentService: CommentService by inject()
+    private val todoService: TodoService by inject()
+    private val albumService: AlbumService by inject()
 
     private var postAdapter: PostAdapter? = null
     private var userAdapter: UserAdapter? = null
@@ -73,7 +82,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         initViews()
-        initDatabase()
         setupRecyclerView()
         setupClickListeners()
     }
@@ -90,15 +98,6 @@ class MainActivity : AppCompatActivity() {
         recyclerView = findViewById(R.id.recyclerView)
         progressBar = findViewById(R.id.progressBar)
         tvStatus = findViewById(R.id.tvStatus)
-    }
-
-    private fun initDatabase() {
-        postDao = PostDao(this)
-        userDao = UserDao(this)
-        photoDao = PhotoDao(this)
-        commentDao = CommentDao(this)
-        todoDao = TodoDao(this)
-        // albumRepository is initialized via lazy delegate from DatabaseProvider
     }
 
     private fun setupRecyclerView() {
@@ -166,7 +165,7 @@ class MainActivity : AppCompatActivity() {
                 tvStatus.text = "Fetching posts from API..."
 
                 val response = withContext(Dispatchers.IO) {
-                    RetrofitClient.apiService.getPosts()
+                    apiService.getPosts()
                 }
 
                 if (response.isSuccessful && response.body() != null) {
@@ -200,7 +199,7 @@ class MainActivity : AppCompatActivity() {
                 tvStatus.text = "Fetching users from API..."
 
                 val response = withContext(Dispatchers.IO) {
-                    RetrofitClient.apiService.getUsers()
+                    apiService.getUsers()
                 }
 
                 if (response.isSuccessful && response.body() != null) {
@@ -234,7 +233,7 @@ class MainActivity : AppCompatActivity() {
                 tvStatus.text = "Fetching photos from API..."
 
                 val response = withContext(Dispatchers.IO) {
-                    RetrofitClient.apiService.getPhotos()
+                    apiService.getPhotos()
                 }
 
                 if (response.isSuccessful && response.body() != null) {
@@ -268,7 +267,7 @@ class MainActivity : AppCompatActivity() {
                 tvStatus.text = "Fetching comments from API..."
 
                 val response = withContext(Dispatchers.IO) {
-                    RetrofitClient.commentService.getAllComments()
+                    commentService.getAllComments()
                 }
 
                 if (response.isSuccessful && response.body() != null) {
@@ -316,7 +315,7 @@ class MainActivity : AppCompatActivity() {
 
                 // Fetch from API
                 val response = withContext(Dispatchers.IO) {
-                    RetrofitClient.albumServiceKtor.getAllAlbums()
+                    albumService.getAllAlbums()
                 }
 
                 // Add to database (append mode - won't delete existing data)
@@ -377,7 +376,7 @@ class MainActivity : AppCompatActivity() {
                 tvStatus.text = "Fetching todos from API..."
 
                 val response = withContext(Dispatchers.IO) {
-                    RetrofitClient.todoService.getAllTodos()
+                    todoService.getAllTodos()
                 }
 
                 if (response.isSuccessful && response.body() != null) {
